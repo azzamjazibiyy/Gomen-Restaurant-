@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GOMEN - Fine Japanese Dining</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --japanese-red: #900d0d;
+            --luxury-black: #050505;
+            --soft-black: #111111;
+            --gold: #d4af37;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--luxury-black);
+            color: #d1d1d1;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .font-serif {
+            font-family: 'Cinzel', serif;
+        }
+
+        #splash-screen {
+            position: fixed;
+            inset: 0;
+            background: black;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 1s ease-in-out;
+        }
+
+        .food-card {
+            background: var(--soft-black);
+            border: 1px solid #222;
+            transition: all 0.4s ease;
+        }
+
+        .food-card:hover {
+            border-color: var(--japanese-red);
+            transform: translateY(-5px);
+        }
+
+        #cart-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.98);
+            z-index: 60;
+            transform: translateY(-100%);
+            transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #cart-overlay.active {
+            transform: translateY(0);
+        }
+
+        .hidden-el { display: none !important; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+
+        .btn-red {
+            background: var(--japanese-red);
+            color: white;
+        }
+        
+        .img-wrapper {
+            position: relative;
+            overflow: hidden;
+            background: #1a1a1a;
+        }
+        
+        .img-wrapper img {
+            transition: transform 0.8s ease, filter 0.8s ease;
+            filter: brightness(0.8) contrast(1.1);
+        }
+        
+        .food-card:hover .img-wrapper img {
+            transform: scale(1.1);
+            filter: brightness(1) contrast(1);
+        }
+
+        .payment-option, .bank-option {
+            border: 1px solid #222;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .payment-option.selected, .bank-option.selected {
+            border-color: var(--japanese-red);
+            background: rgba(144, 13, 13, 0.15);
+        }
+
+        #toast {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--japanese-red);
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 4px;
+            font-size: 10px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            z-index: 100;
+            transition: transform 0.4s ease;
+        }
+
+        #toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .modal-container {
+            animation: modalIn 0.4s ease-out;
+        }
+
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .success-pulse {
+            animation: pulse-green 2s infinite;
+        }
+
+        @keyframes pulse-green {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes loading-bar {
+            0% { width: 0%; left: 0; }
+            50% { width: 100%; left: 0; }
+            100% { width: 0%; left: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="toast">Ditambahkan ke pilihan</div>
+
+    <!-- LOADING SCREEN -->
+    <div id="splash-screen">
+        <h1 class="text-6xl font-bold text-white tracking-[0.5em] animate-pulse">GOMEN</h1>
+        <p class="text-red-800 tracking-[0.3em] text-[10px] mt-4 uppercase">Exclusive Japanese Taste</p>
+    </div>
+
+    <!-- AUTH MODAL -->
+    <div id="auth-modal" class="fixed inset-0 bg-black z-50 flex items-center justify-center hidden-el p-6">
+        <div class="max-w-sm w-full text-center">
+            <h2 class="text-3xl font-serif text-white mb-10 tracking-widest uppercase">GUEST ENTRY</h2>
+            <div class="space-y-4">
+                <input type="text" id="user-name" placeholder="NAMA TAMU" class="w-full bg-transparent border-b border-zinc-800 py-4 text-center outline-none focus:border-red-800 transition uppercase text-xs tracking-widest">
+                <input type="number" id="table-number" placeholder="NOMOR MEJA" class="w-full bg-transparent border-b border-zinc-800 py-4 text-center outline-none focus:border-red-800 transition uppercase text-xs tracking-widest">
+                <button onclick="initApp()" class="w-full btn-red py-5 mt-10 text-[10px] font-bold tracking-[0.4em] uppercase">MULAI PESAN</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NAV -->
+    <nav class="fixed top-0 w-full z-40 bg-black/80 backdrop-blur-md border-b border-zinc-900 px-8 py-6 flex justify-between items-center">
+        <h1 class="text-2xl font-bold text-white tracking-[0.4em]">GOMEN</h1>
+        <div class="flex items-center space-x-6">
+            <div id="user-display" class="hidden md:block text-[9px] text-zinc-500 tracking-widest uppercase"></div>
+            <button onclick="toggleCart()" class="relative group flex items-center bg-zinc-900/50 px-4 py-2 rounded-full border border-zinc-800">
+                <span class="text-white text-lg mr-2">🛒</span>
+                <span id="cart-badge" class="text-red-600 text-[10px] font-bold">0</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MENU CONTENT -->
+    <main id="main-content" class="pt-32 pb-20 hidden-el">
+        <div class="max-w-6xl mx-auto px-8">
+            <div class="flex justify-center space-x-12 mb-16">
+                <button onclick="renderMenu('makanan')" id="tab-makanan" class="text-xs font-bold tracking-widest text-red-700 border-b-2 border-red-700 pb-2 uppercase transition-all duration-300">Menu Utama</button>
+                <button onclick="renderMenu('minuman')" id="tab-minuman" class="text-xs font-bold tracking-widest text-zinc-500 pb-2 uppercase hover:text-white transition-all duration-300">Minuman</button>
+            </div>
+            <div id="menu-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10"></div>
+        </div>
+    </main>
+
+    <!-- CART & PAYMENT OVERLAY -->
+    <div id="cart-overlay">
+        <div class="w-full max-w-6xl h-full flex flex-col md:flex-row p-8 lg:p-12 gap-12 overflow-y-auto no-scrollbar">
+            
+            <div class="flex-grow flex flex-col min-h-0">
+                <h2 class="text-3xl font-serif text-white tracking-widest uppercase mb-8">Keranjang Anda</h2>
+                <div id="cart-list" class="space-y-6 overflow-y-auto pr-4 no-scrollbar"></div>
+            </div>
+
+            <div class="w-full md:w-96 flex flex-col border-t md:border-t-0 md:border-l border-zinc-900 pt-8 md:pt-0 md:pl-12">
+                <div class="mb-8">
+                    <h3 class="text-xs font-bold tracking-widest text-zinc-500 uppercase mb-6">Detail Tagihan</h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between text-xs tracking-widest uppercase">
+                            <span class="text-zinc-600">Subtotal</span>
+                            <span id="subtotal" class="text-zinc-400">Rp 0</span>
+                        </div>
+                        <div class="flex justify-between text-xs tracking-widest uppercase">
+                            <span class="text-zinc-600">Pajak (10%)</span>
+                            <span id="tax" class="text-zinc-400">Rp 0</span>
+                        </div>
+                        <div class="flex justify-between items-center pt-4 border-t border-zinc-900">
+                            <span class="text-zinc-400 text-[10px] tracking-widest uppercase font-bold">Total</span>
+                            <span id="cart-total" class="text-3xl text-white font-serif">Rp 0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-10">
+                    <h3 class="text-xs font-bold tracking-widest text-zinc-500 uppercase mb-4">Metode Pembayaran</h3>
+                    <div class="space-y-3">
+                        <div onclick="selectPayment('qris')" id="pay-qris" class="payment-option p-4 rounded flex items-center justify-between group">
+                            <span class="text-[10px] tracking-widest uppercase">QRIS</span>
+                            <span>📱</span>
+                        </div>
+                        <div onclick="selectPayment('cash')" id="pay-cash" class="payment-option p-4 rounded flex items-center justify-between group">
+                            <span class="text-[10px] tracking-widest uppercase">Tunai</span>
+                            <span>💵</span>
+                        </div>
+                        <div onclick="selectPayment('card')" id="pay-card" class="payment-option p-4 rounded flex items-center justify-between group">
+                            <span class="text-[10px] tracking-widest uppercase">Kartu Kredit</span>
+                            <span>💳</span>
+                        </div>
+                    </div>
+
+                    <div id="bank-selection" class="mt-4 space-y-2 hidden-el animate-in slide-in-from-top-2">
+                        <p class="text-[9px] text-zinc-600 uppercase tracking-widest mb-2 text-center">Pilih Bank</p>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div onclick="selectBank('BCA', '8820-1122-3344')" class="bank-option p-2 text-center text-[9px] uppercase font-bold">BCA</div>
+                            <div onclick="selectBank('Mandiri', '124-00-112233-4')" class="bank-option p-2 text-center text-[9px] uppercase font-bold">Mandiri</div>
+                            <div onclick="selectBank('BNI', '0233-4455-66')" class="bank-option p-2 text-center text-[9px] uppercase font-bold">BNI</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-auto space-y-4">
+                    <button onclick="confirmOrder()" id="checkout-btn" class="w-full btn-red py-6 text-xs font-bold tracking-[0.4em] uppercase disabled:opacity-20">PESAN SEKARANG</button>
+                    <button onclick="toggleCart()" class="w-full border border-zinc-900 py-4 text-[9px] text-zinc-600 tracking-widest uppercase">KEMBALI</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALS -->
+    <div id="qris-modal" class="fixed inset-0 bg-black/95 z-[80] hidden-el flex items-center justify-center p-6">
+        <div class="bg-white p-8 rounded-2xl text-center max-w-sm w-full modal-container">
+            <div class="flex justify-between items-center mb-6">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/QRIS_logo.svg/1200px-QRIS_logo.svg.png" class="h-6" alt="QRIS Logo">
+                <button onclick="closeModal('qris-modal')" class="text-zinc-400">✕</button>
+            </div>
+            <div class="bg-zinc-50 p-4 rounded-xl mb-6 border border-zinc-100">
+                <img id="qris-image" src="" class="w-full aspect-square" alt="QR Code">
+            </div>
+            <p class="text-black text-[10px] font-bold tracking-widest uppercase mb-6" id="qris-total-text"></p>
+            <button onclick="showSuccessScreen()" class="w-full bg-black text-white py-4 text-[10px] uppercase tracking-widest font-bold rounded">KONFIRMASI PEMBAYARAN</button>
+        </div>
+    </div>
+
+    <div id="card-modal" class="fixed inset-0 bg-black/95 z-[80] hidden-el flex items-center justify-center p-6">
+        <div class="bg-[#111] border border-zinc-800 p-8 rounded-xl text-center max-w-sm w-full modal-container">
+            <h3 class="text-white text-xs tracking-[0.3em] uppercase mb-8" id="modal-bank-name">TRANSFER BANK</h3>
+            <div class="bg-black/50 border border-zinc-900 p-8 rounded-lg mb-8">
+                <p class="text-zinc-600 text-[10px] uppercase tracking-widest mb-2">Nomor Rekening Restoran</p>
+                <p class="text-white text-2xl font-serif tracking-widest" id="bank-number-display">----</p>
+                <p class="text-red-800 text-[9px] mt-4 tracking-[0.2em] uppercase font-bold">GOMEN LUXURY RESTAURANT</p>
+            </div>
+            <p class="text-zinc-500 text-[9px] mb-8 leading-relaxed tracking-widest uppercase">Silakan lakukan transfer sesuai nominal tagihan. Sistem kami akan memverifikasi secara otomatis.</p>
+            <button onclick="showSuccessScreen()" class="w-full btn-red py-5 text-[10px] uppercase tracking-widest font-bold">SAYA SUDAH TRANSFER</button>
+            <button onclick="closeModal('card-modal')" class="mt-4 text-zinc-600 text-[9px] uppercase tracking-widest">BATAL</button>
+        </div>
+    </div>
+
+    <!-- SUCCESS SCREEN -->
+    <div id="success-screen" class="fixed inset-0 bg-black z-[100] hidden-el flex items-center justify-center p-6 text-center">
+        <div class="modal-container">
+            <div class="w-24 h-24 bg-green-600/20 rounded-full flex items-center justify-center mx-auto mb-8 success-pulse">
+                <span class="text-5xl">✔️</span>
+            </div>
+            <h3 class="text-white text-4xl font-serif tracking-[0.2em] mb-4 uppercase">PEMBAYARAN BERHASIL</h3>
+            <p class="text-zinc-400 text-xs tracking-[0.2em] mb-2 uppercase">PESANAN ANDA SEDANG DIPROSES</p>
+            <div class="h-1 w-32 bg-zinc-900 mx-auto mb-8 overflow-hidden relative">
+                <div class="absolute inset-0 h-full bg-green-600" style="animation: loading-bar 3s ease-in-out infinite;"></div>
+            </div>
+            <p class="text-zinc-500 text-[10px] tracking-widest uppercase max-w-xs mx-auto leading-loose mb-12">
+                Terima kasih telah berkunjung. Mohon tunggu sebentar, koki kami sedang menyiapkan hidangan istimewa Anda dengan penuh ketelitian.
+            </p>
+            
+            <div class="flex flex-col space-y-4 max-w-xs mx-auto">
+                <button onclick="backToMenu()" class="w-full border border-zinc-800 text-white py-5 text-[10px] uppercase tracking-[0.3em] font-bold hover:bg-white hover:text-black transition">
+                    KEMBALI KE MENU
+                </button>
+                <button onclick="location.reload()" class="w-full text-zinc-700 py-2 text-[9px] uppercase tracking-widest hover:text-zinc-400 transition">
+                    Selesai & Keluar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const menuItems = [
+            { id: 1, name: "Unagi Kabayaki Special", price: 185000, category: "makanan", img: "https://image.idntimes.com/post/20250803/1000054877_aa01985a-ec86-4894-9aaa-8c4e45773cf6.jpg", desc: "Sidat Jepang premium dengan saus glaze rahasia Gomen." },
+            { id: 2, name: "A5 Wagyu Nigiri", price: 210000, category: "makanan", img: "https://cdn.shopify.com/s/files/1/0012/4328/3505/files/rsz_1112421wagyushopa5nigiri007_480x480.jpg?v=1638215333", desc: "Dua potong nigiri daging wagyu A5 yang lumer di mulut." },
+            { id: 3, name: "Black Truffle Ramen", price: 145000, category: "makanan", img: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&q=80&w=600", desc: "Ramen kuah hitam kaya rasa dengan aroma minyak Black Truffle asli." },
+            { id: 4, name: "Lobster Miso Soup", price: 120000, category: "makanan", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQHjbflWa9Gk5o3cppRy3wY2uGbiQGBIeBpqhPyeXD7oZkLLzPH3nwoHQE&s=10", desc: "Sup miso tradisional dengan potongan daging lobster segar." },
+            { id: 5, name: "Blue Ocean Lychee", price: 55000, category: "minuman", img: "https://images.unsplash.com/photo-1551024709-8f23befc6f87?auto=format&fit=crop&q=80&w=600", desc: "Mocktail biru segar dengan buah leci dan perasan jeruk nipis." },
+            { id: 6, name: "Imperial Gold Matcha", price: 65000, category: "minuman", img: "https://cdn.shopify.com/s/files/1/0019/1722/3011/files/chloescreativeeats_-_Vanilla_Matcha_-_Matcha_Cold_Foam_2_1.jpg?v=1758951959", desc: "Matcha seremonial dengan cold foam vanilla yang lembut dan serpihan emas 24k." },
+            { id: 7, name: "Yuzu Sparkling Wine", price: 75000, category: "minuman", img: "https://www.thewasabicompany.co.uk/cdn/shop/articles/yuzucello-2023-cocktail-recipe_0379e473-8b19-46b8-bf28-32cbc9379fa3.jpg", desc: "Sari buah Yuzu Jepang yang menyegarkan dengan gelembung sparkling yang elegan." }
+        ];
+
+        let cart = [];
+        let selectedPay = null;
+        let selectedBank = { name: '', number: '' };
+        let totalBill = 0;
+
+        window.onload = () => {
+            setTimeout(() => {
+                document.getElementById('splash-screen').style.opacity = '0';
+                setTimeout(() => {
+                    document.getElementById('splash-screen').classList.add('hidden-el');
+                    document.getElementById('auth-modal').classList.remove('hidden-el');
+                }, 800);
+            }, 1500);
+        };
+
+        function initApp() {
+            const name = document.getElementById('user-name').value;
+            const table = document.getElementById('table-number').value;
+            if(!name || !table) return;
+            document.getElementById('user-display').innerText = `GUEST: ${name} | MEJA: ${table}`;
+            document.getElementById('auth-modal').classList.add('hidden-el');
+            document.getElementById('main-content').classList.remove('hidden-el');
+            renderMenu('makanan');
+        }
+
+        function renderMenu(cat) {
+            const grid = document.getElementById('menu-grid');
+            grid.innerHTML = '';
+            
+            document.getElementById('tab-makanan').className = cat === 'makanan' 
+                ? 'text-xs font-bold tracking-widest text-red-700 border-b-2 border-red-700 pb-2 uppercase' 
+                : 'text-xs font-bold tracking-widest text-zinc-500 pb-2 uppercase hover:text-white transition-all duration-300';
+            
+            document.getElementById('tab-minuman').className = cat === 'minuman' 
+                ? 'text-xs font-bold tracking-widest text-red-700 border-b-2 border-red-700 pb-2 uppercase' 
+                : 'text-xs font-bold tracking-widest text-zinc-500 pb-2 uppercase hover:text-white transition-all duration-300';
+
+            menuItems.filter(i => i.category === cat).forEach(item => {
+                const card = document.createElement('div');
+                card.className = "food-card p-6 flex flex-col";
+                card.innerHTML = `
+                    <div class="img-wrapper aspect-square mb-6">
+                        <img src="${item.img}" alt="${item.name}" class="w-full h-full object-cover">
+                    </div>
+                    <div class="flex-grow">
+                        <div class="flex justify-between items-baseline mb-2">
+                            <h3 class="font-serif text-[11px] tracking-[0.2em] text-white uppercase">${item.name}</h3>
+                            <span class="text-zinc-500 text-[10px]">Rp ${item.price.toLocaleString('id-ID')}</span>
+                        </div>
+                        <p class="text-zinc-600 text-[9px] tracking-widest uppercase mb-8 leading-loose">${item.desc}</p>
+                    </div>
+                    <button onclick="addToCart(${item.id})" class="w-full border border-zinc-800 py-4 text-[9px] uppercase tracking-widest hover:bg-white hover:text-black transition-all duration-300">Tambah Pesanan</button>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function addToCart(id) {
+            cart.push(menuItems.find(i => i.id === id));
+            updateBadge();
+            const t = document.getElementById('toast');
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2000);
+        }
+
+        function updateBadge() { document.getElementById('cart-badge').innerText = cart.length; }
+
+        function toggleCart() {
+            const overlay = document.getElementById('cart-overlay');
+            overlay.classList.toggle('active');
+            if(overlay.classList.contains('active')) renderCart();
+        }
+
+        function renderCart() {
+            const list = document.getElementById('cart-list');
+            list.innerHTML = '';
+            let sub = 0;
+            
+            if(cart.length === 0) {
+                list.innerHTML = `<p class="text-center py-20 text-[10px] text-zinc-700 uppercase tracking-widest">Keranjang Kosong</p>`;
+                document.getElementById('checkout-btn').disabled = true;
+            } else {
+                document.getElementById('checkout-btn').disabled = false;
+            }
+
+            cart.forEach((item, idx) => {
+                sub += item.price;
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between border-b border-zinc-900 pb-4 animate-in fade-in slide-in-from-left-2";
+                div.innerHTML = `
+                    <div class="flex items-center space-x-4">
+                        <img src="${item.img}" class="w-12 h-12 object-cover rounded grayscale hover:grayscale-0 transition-all duration-500">
+                        <div>
+                            <p class="text-white text-[10px] uppercase tracking-widest">${item.name}</p>
+                            <p class="text-zinc-600 text-[9px]">Rp ${item.price.toLocaleString('id-ID')}</p>
+                        </div>
+                    </div>
+                    <button onclick="remove(${idx})" class="text-zinc-800 hover:text-red-800 transition-colors">✕</button>
+                `;
+                list.appendChild(div);
+            });
+
+            const tax = sub * 0.1;
+            totalBill = sub + tax;
+            document.getElementById('subtotal').innerText = `Rp ${sub.toLocaleString('id-ID')}`;
+            document.getElementById('tax').innerText = `Rp ${tax.toLocaleString('id-ID')}`;
+            document.getElementById('cart-total').innerText = `Rp ${totalBill.toLocaleString('id-ID')}`;
+        }
+
+        function remove(idx) { cart.splice(idx, 1); updateBadge(); renderCart(); }
+
+        function selectPayment(m) {
+            selectedPay = m;
+            document.querySelectorAll('.payment-option').forEach(el => el.classList.remove('selected'));
+            document.getElementById(`pay-${m}`).classList.add('selected');
+            
+            const bankDiv = document.getElementById('bank-selection');
+            if(m === 'card') {
+                bankDiv.classList.remove('hidden-el');
+            } else {
+                bankDiv.classList.add('hidden-el');
+                selectedBank = { name: '', number: '' };
+            }
+        }
+
+        function selectBank(name, num) {
+            selectedBank = { name, number: num };
+            document.querySelectorAll('.bank-option').forEach(el => el.classList.remove('selected'));
+            event.target.classList.add('selected');
+        }
+
+        function confirmOrder() {
+            if(!selectedPay) return;
+            if(selectedPay === 'card' && !selectedBank.name) {
+                alert("Silakan pilih bank terlebih dahulu");
+                return;
+            }
+
+            if(selectedPay === 'qris') {
+                document.getElementById('qris-image').src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=GOMEN_${Date.now()}`;
+                document.getElementById('qris-total-text').innerText = `TOTAL TAGIHAN: Rp ${totalBill.toLocaleString('id-ID')}`;
+                document.getElementById('qris-modal').classList.remove('hidden-el');
+            } else if(selectedPay === 'card') {
+                document.getElementById('modal-bank-name').innerText = `TRANSFER ${selectedBank.name}`;
+                document.getElementById('bank-number-display').innerText = selectedBank.number;
+                document.getElementById('card-modal').classList.remove('hidden-el');
+            } else {
+                showSuccessScreen();
+            }
+        }
+
+        function closeModal(id) { document.getElementById(id).classList.add('hidden-el'); }
+
+        function showSuccessScreen() {
+            closeModal('qris-modal');
+            closeModal('card-modal');
+            document.getElementById('cart-overlay').classList.remove('active');
+            document.getElementById('success-screen').classList.remove('hidden-el');
+        }
+
+        function backToMenu() {
+            cart = []; 
+            updateBadge();
+            document.getElementById('success-screen').classList.add('hidden-el');
+            document.getElementById('main-content').classList.remove('hidden-el');
+        }
+    </script>
+</body>
+</html>
